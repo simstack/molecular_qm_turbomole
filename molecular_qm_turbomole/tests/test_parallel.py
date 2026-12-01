@@ -86,3 +86,51 @@ def test_monitored_launch_receives_effective_cores(monkeypatch, command):
     }, command=command)
     assert resource_config.run.call_args.kwargs["env"]["PARNODES"] == "12"
     assert resource_config.run.call_args.kwargs["command"] == command
+
+
+def test_default_parameters_do_not_set_tasks_and_tasks_per_node_together():
+    """Turbomole node defaults must keep Slurm's --ntasks / --ntasks-per-node
+    options mutually exclusive.
+
+    simstack's resource-assignment validation
+    (``normalize_and_validate_effective_parameters``) hard-fails a slurm-queue
+    node when both fields are explicitly set and non-None. The turbomole2 /
+    multistep_optimizer defaults used to set ``tasks=1`` *and*
+    ``tasks_per_node=8``, which made UI submits fail with
+    "use either \"tasks\" or \"tasks_per_node\"".
+    """
+    from simstack.core.resource_assignment import (
+        normalize_and_validate_effective_parameters,
+    )
+
+    from hyperpolarizibility.workflows import workflow_parameters
+    from molecular_qm_turbomole.nodes.turbomole2 import parameters
+
+    for defaults in (parameters, workflow_parameters):
+        effective = defaults.model_copy(deep=True)
+        effective.queue = "slurm-queue"
+        slurm = effective.slurm_parameters
+        # ``tasks`` is not passed explicitly, so it must not count as "set":
+        # simstack's guard (and Slurm itself) treat --ntasks and
+        # --ntasks-per-node as mutually exclusive *explicit* requests.
+        assert "tasks" not in slurm.model_fields_set, (
+            "tasks must stay unset; got tasks "
+            f"in model_fields_set with tasks={slurm.tasks!r}"
+        )
+        assert "tasks_per_node" in slurm.model_fields_set
+        # Must not raise the mutual-exclusivity ValueError.
+        normalize_and_validate_effective_parameters(effective)
+        assert effective.slurm_parameters.tasks is None
+        assert effective.slurm_parameters.tasks_per_node == 8
+        sbatch_args = slurm.to_sbatch_args()
+        assert not any(arg.startswith("--ntasks=") for arg in sbatch_args)
+        assert any(arg.startswith("--ntasks-per-node=") for arg in sbatch_args)
+
+
+def test_default_parameters_resolve_expected_cores():
+    """With only tasks_per_node set, TURBOMOLE SMP cores resolve to 1 node x 8."""
+    from molecular_qm_turbomole.nodes.turbomole2 import parameters
+
+    env = resolve(parameters.slurm_parameters)
+    assert env["PARNODES"] == "8"
+
