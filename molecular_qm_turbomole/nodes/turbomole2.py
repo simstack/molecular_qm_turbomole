@@ -140,9 +140,11 @@ def _run_monitored_subprocess(
         heartbeat.stop()
     return ok, wall_s, cpu_s
 
+# Slurm treats --ntasks and --ntasks-per-node as mutually exclusive, and
+# simstack's resource-assignment validation rejects both being set on a
+# slurm-queue node. Keep only tasks_per_node: 1 node x 8 slots.
 slurm_parameters = SlurmParameters(
     nodes=1,
-    tasks=1,
     tasks_per_node=8,
     cpus_per_task=1,
     mem="2G",
