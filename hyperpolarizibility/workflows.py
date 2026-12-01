@@ -44,9 +44,11 @@ class WorkflowFailure(RuntimeError):
 
 def _make_workflow_parameters() -> Parameters:
     slurm_fields = getattr(SlurmParameters, "model_fields", {})
+    # Slurm treats --ntasks and --ntasks-per-node as mutually exclusive, and
+    # simstack's resource-assignment validation rejects both being set on a
+    # slurm-queue node. Keep only tasks_per_node.
     slurm_kwargs: dict[str, object] = {
         "nodes": 1,
-        "tasks": 1,
         "tasks_per_node": 8,
         "cpus_per_task": 1,
         "mem": "2G",
