@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.28.5 (2026-12-01)
+
+### Bug Fixes
+
+- Remove tasks=1 from turbomole slurm defaults (mutually exclusive with tasks_per_node)
+  ([`285dc95`](https://github.com/simstack/molecular_qm_turbomole/commit/285dc955c7f508031bf9bcfdb072fa6009bcb24c))
+
+### Testing
+
+- Guard turbomole slurm defaults against tasks/tasks_per_node conflict
+  ([`8db3bfa`](https://github.com/simstack/molecular_qm_turbomole/commit/8db3bfaa2b60daad14704f21ba8e13a1f8b5e6a0))
+
+
 ## v0.28.3 (2026-11-02)
 
 ### Bug Fixes
